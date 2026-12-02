@@ -1,0 +1,3 @@
+[submodule "docs/ALPHACAM/ALPHACAM-md-files"]
+	path = docs/ALPHACAM/ALPHACAM-md-files
+	url = https://github.hexagon.com/andrew-riebe/ALPHACAM-md-files.git

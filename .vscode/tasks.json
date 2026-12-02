@@ -1,0 +1,93 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build Release",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Build.ps1", "-Configuration", "Release"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$msCompile",
+            "presentation": { "reveal": "always", "clear": true }
+        },
+        {
+            "label": "Rebuild Release",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Build.ps1", "-Configuration", "Release", "-Rebuild"],
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": { "reveal": "always", "clear": true }
+        },
+        {
+            "label": "Build Debug",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Build.ps1", "-Configuration", "Debug"],
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": { "reveal": "always", "clear": true }
+        },
+        {
+            "label": "Run Tests",
+            "detail": "Builds Release and runs the .NET tests and the repository checks (scripts\\Test.ps1)",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Test.ps1", "-Configuration", "Release"],
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": "$msCompile",
+            "presentation": { "reveal": "always", "clear": true }
+        },
+        {
+            "label": "Build Installer",
+            "detail": "Builds bin\\Package, stages installer\\dist, writes installer\\Output\\PathReducer_<version>_Setup.exe",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Build-Installer.ps1"],
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": { "reveal": "always", "clear": true }
+        },
+        {
+            "label": "Register Release with ALPHACAM",
+            "detail": "Copies the shim and registers bin\\Release\\PathReducer.dll for COM (UAC prompt)",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Register.ps1", "-Configuration", "Release"],
+            "problemMatcher": [],
+            "presentation": { "reveal": "always" }
+        },
+        {
+            "label": "Register Debug with ALPHACAM",
+            "detail": "Copies the shim and registers bin\\Debug\\PathReducer.dll for COM (UAC prompt)",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Register.ps1", "-Configuration", "Debug"],
+            "problemMatcher": [],
+            "presentation": { "reveal": "always" }
+        },
+        {
+            "label": "Unregister from ALPHACAM",
+            "detail": "Removes the shim and the COM registration (UAC prompt)",
+            "type": "process",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/Unregister.ps1"],
+            "problemMatcher": [],
+            "presentation": { "reveal": "always" }
+        },
+        {
+            "label": "Build and Register Release",
+            "detail": "Build Release, then register it with ALPHACAM",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Build Release", "Register Release with ALPHACAM"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Build, Test and Create Installer",
+            "detail": "Builds Release and runs the tests (scripts\\Test.ps1); if they pass, builds the installer (scripts\\Build-Installer.ps1). Close ALPHACAM first.",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Run Tests", "Build Installer"],
+            "problemMatcher": []
+        }
+    ]
+}

@@ -1,0 +1,95 @@
+# Builds the extension and runs the tests (scripts/Test.ps1):
+#   - .NET tests (xUnit): everything in the extension that runs without ALPHACAM, and the COM contract
+#   - repository checks (Pester): files that must agree, e.g. the version range and shipped files
+#
+#   Push to main, pull request, manual run -> tests only
+#   Called by build.yml                    -> before every release and nightly; a failure stops it
+#
+# Like build.yml, it needs build-deps.zip from the "build-deps" release (ALPHACAM's reference
+# assemblies; see scripts/Export-BuildDeps.ps1).
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to test (default: the commit that triggered the run)'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    # windows-2025 has the .NET SDK and the .NET Framework 4.8 runtime.
+    runs-on: windows-2025
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Get build dependencies (ALPHACAM reference assemblies)
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:RUNNER_TEMP 'deps'
+          gh release download build-deps --repo $env:GITHUB_REPOSITORY --pattern build-deps.zip --dir $env:RUNNER_TEMP --clobber
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error 'build-deps.zip not found on the "build-deps" release. Create it with scripts/Export-BuildDeps.ps1 (see README).'
+            exit 1
+          }
+          Expand-Archive (Join-Path $env:RUNNER_TEMP 'build-deps.zip') $deps -Force
+          Get-Content (Join-Path $deps 'VERSIONS.txt')
+          "DEPS=$deps" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install Pester 5
+        shell: pwsh
+        run: |
+          $pester = Get-Module Pester -ListAvailable | Where-Object { $_.Version -ge [version]'5.5' -and $_.Version -lt [version]'6.0' }
+          if (-not $pester) {
+            Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          Get-Module Pester -ListAvailable | Format-Table Name, Version
+
+      - name: Build and run the tests
+        shell: pwsh
+        run: |
+          ./scripts/Test.ps1 -Configuration Release -RequirePester -MSBuildArgs "/p:AcamDir=$env:DEPS"
+
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $lines = @('### Test results', '', '| Tests | Total | Failed |', '|---|---:|---:|')
+          $trx = 'TestResults/dotnet-tests.trx'
+          if (Test-Path $trx) {
+            [xml] $x = Get-Content $trx
+            $c = $x.TestRun.ResultSummary.Counters
+            $lines += "| .NET (xUnit) | $($c.total) | $([int]$c.failed + [int]$c.error) |"
+          }
+          $repo = 'TestResults/repository-tests.xml'
+          if (Test-Path $repo) {
+            [xml] $x = Get-Content $repo
+            $lines += "| Repository checks (Pester) | $($x.'test-results'.total) | $($x.'test-results'.failures) |"
+          }
+          $lines -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults/
+          if-no-files-found: ignore

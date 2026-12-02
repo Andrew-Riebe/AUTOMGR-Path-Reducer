@@ -1,0 +1,5 @@
+# The shim is a binary VBA project (compound file); never let git touch its bytes.
+*.arb binary
+# VBA source keeps CRLF, as the VBA editor exports it.
+*.bas text eol=crlf
+*.slnx text eol=crlf

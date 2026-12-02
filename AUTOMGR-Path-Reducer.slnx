@@ -1,0 +1,11 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/PathReducer/PathReducer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PathReducer.Tests/PathReducer.Tests.csproj" />
+  </Folder>
+</Solution>

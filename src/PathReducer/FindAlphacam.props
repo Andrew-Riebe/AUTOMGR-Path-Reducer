@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Finds the ALPHACAM install folder (AcamDir), whose AcamAddIns.dll etc. the project references,
+  from the registry, as described in section 1 of docs/ALPHACAM/ALPHACAM-md-files/ALPHACAM_API.md.
+  Nothing here is a fixed install path.
+
+    /p:AcamDir=<folder>      use this folder (no lookup); CI passes the expanded build-deps.zip
+    /p:AcamVersion=<year>    use that installed version, e.g. 2026
+    (neither)                the newest installed version in the installer's range (2026-2040)
+
+  For each version: HKLM\SOFTWARE\Hexagon\ALPHACAM_<ver> -> ProgramPath, else
+  ALPHACAM\<ver>\installation -> (Default); accepted only if Acam.exe is in that folder.
+  MSBuild can't enumerate registry keys, so the versions are tried one by one, newest first.
+  Keep the range in step with MinAcamVer/MaxAcamVer in installer\PathReducer.iss
+  (tests\Repository.Tests.ps1 checks it).
+-->
+<Project>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2040')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2040', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2040\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2040</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2039')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2039', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2039\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2039</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2038')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2038', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2038\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2038</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2037')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2037', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2037\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2037</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2036')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2036', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2036\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2036</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2035')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2035', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2035\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2035</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2034')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2034', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2034\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2034</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2033')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2033', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2033\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2033</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2032')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2032', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2032\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2032</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2031')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2031', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2031\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2031</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2030')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2030', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2030\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2030</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2029')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2029', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2029\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2029</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2028')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2028', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2028\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2028</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2027')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2027', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2027\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2027</AcamFoundVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcamDir)' == '' And ('$(AcamVersion)' == '' Or '$(AcamVersion)' == '2026')">
+    <_AcamTry>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM_2026', 'ProgramPath', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry Condition="'$(_AcamTry)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Hexagon\ALPHACAM\2026\installation', '', null, RegistryView.Registry64))</_AcamTry>
+    <_AcamTry>$(_AcamTry.TrimEnd('\'))</_AcamTry>
+    <AcamDir Condition="'$(_AcamTry)' != '' And Exists('$(_AcamTry)\Acam.exe')">$(_AcamTry)</AcamDir>
+    <AcamFoundVersion Condition="'$(AcamDir)' != ''">2026</AcamFoundVersion>
+  </PropertyGroup>
+</Project>

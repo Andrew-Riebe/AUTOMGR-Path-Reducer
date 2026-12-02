@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Path Reducer: an ALPHACAM Automation Manager extension.
+    Automation Manager calls the shim (shim\PathReducer.arb), which creates the COM class PathReducer.Extension
+    from this DLL and passes every event on to it. See CLAUDE.md, "Architecture".
+
+    net472 is the newest .NET that Automation Manager can load: it runs inside Acam.exe, which hosts
+    .NET Framework 4.x (not .NET 5+).
+  -->
+  <Import Project="FindAlphacam.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>PathReducer</AssemblyName>
+    <RootNamespace>PathReducer</RootNamespace>
+    <Product>Path Reducer</Product>
+    <Company>Hexagon</Company>
+    <Description>Simplifies toolpath geometry (path reduction) as a post-processing step in Automation Manager.</Description>
+    <!-- Keep AssemblyVersion fixed: the COM registration names it. The file version comes from git
+         (Build-Installer.ps1 passes /p:AddInVersion=1.2.0.5). -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion Condition="'$(AddInVersion)' != ''">$(AddInVersion)</FileVersion>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <Target Name="CheckAcamDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(AcamDir)' == '' Or !Exists('$(AcamDir)\AcamAddIns.dll')"
+           Text="ALPHACAM 2026-2040 was not found in the registry, or its folder has no AcamAddIns.dll. Install ALPHACAM, or pass /p:AcamDir=&lt;folder with AcamAddIns.dll&gt; (CI: the build-deps folder)." />
+  </Target>
+
+  <!-- ALPHACAM's own assemblies: referenced, never copied or shipped (Private=false). At run time the
+       CLR loads them from the running ALPHACAM's folder. -->
+  <ItemGroup>
+    <Reference Include="AcamAddIns">
+      <HintPath>$(AcamDir)\AcamAddIns.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="AcamAddInsInterface">
+      <HintPath>$(AcamDir)\AcamAddInsInterface.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Interop.AlphaCAMMill">
+      <HintPath>$(AcamDir)\Interop.AlphaCAMMill.dll</HintPath>
+      <Private>false</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+  </ItemGroup>
+
+  <!-- The shim goes next to the DLL, so bin\<Config> holds both files to ship. -->
+  <ItemGroup>
+    <None Include="..\..\shim\PathReducer.arb" Link="PathReducer.arb" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PathReducer.Tests" />
+  </ItemGroup>
+</Project>

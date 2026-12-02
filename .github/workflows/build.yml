@@ -1,0 +1,176 @@
+# Builds the extension and its installer.
+#
+#   Tag push v1.2.3  -> release "v1.2.3" with PathReducer_1.2.3_Setup.exe
+#   Every night      -> pre-release "nightly", replaced only when main has new commits
+#                       since the last nightly build
+#   Manual run       -> nightly build of main, even if nothing changed
+#
+# Each build runs the tests first (tests.yml, the same commit); if they fail, nothing is
+# built or published.
+#
+# The build needs ALPHACAM's reference assemblies (AcamAddIns.dll etc.), which runners don't have.
+# It comes from build-deps.zip on the "build-deps" release of this repository; create it
+# with scripts/Export-BuildDeps.ps1 (see README, "CI and releases").
+
+name: Build
+
+on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '0 5 * * *'   # 05:00 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Decide what to build
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      kind: ${{ steps.plan.outputs.kind }}
+      sha: ${{ steps.plan.outputs.sha }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      file_version: ${{ steps.plan.outputs.file_version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_type == 'tag' && github.ref || 'main' }}
+          fetch-depth: 0
+
+      - id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --force --tags origin
+          sha=$(git rev-parse HEAD)
+
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            tag="${{ github.ref_name }}"
+            if [[ ! "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Release tags must look like v1.2.3 (got $tag)."
+              exit 1
+            fi
+            version="${tag#v}"
+            {
+              echo "build=true"; echo "kind=release"; echo "tag=$tag"; echo "sha=$sha"
+              echo "version=$version"; echo "file_version=$version.0"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Nightly: skip when the "nightly" tag already points at main's head.
+          last=$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)
+          if [[ "${{ github.event_name }}" == "schedule" && "$last" == "$sha" ]]; then
+            echo "main ($sha) has not changed since the last nightly build - skipping."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          base=$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || echo v0.0.0)
+          base="${base#v}"
+          short=$(git rev-parse --short HEAD)
+          {
+            echo "build=true"; echo "kind=nightly"; echo "tag=nightly"; echo "sha=$sha"
+            echo "version=$base-nightly.$(date -u +%Y%m%d).$short"
+            echo "file_version=$base.$(( ${{ github.run_number }} % 65535 ))"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+
+  build:
+    name: Build installer (${{ needs.plan.outputs.version }})
+    needs: [plan, test]
+    if: needs.plan.outputs.build == 'true'
+    # windows-2025 has the .NET SDK and the .NET Framework 4.8 runtime.
+    runs-on: windows-2025
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Get build dependencies (ALPHACAM reference assemblies)
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:RUNNER_TEMP 'deps'
+          gh release download build-deps --repo $env:GITHUB_REPOSITORY --pattern build-deps.zip --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error 'build-deps.zip not found on the "build-deps" release. Create it with scripts/Export-BuildDeps.ps1 (see README).'
+            exit 1
+          }
+          Expand-Archive (Join-Path $env:RUNNER_TEMP 'build-deps.zip') $deps
+          Get-Content (Join-Path $deps 'VERSIONS.txt')
+          "DEPS=$deps" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Build extension and installer
+        id: installer
+        shell: pwsh
+        run: |
+          ./scripts/Build-Installer.ps1 `
+            -Version '${{ needs.plan.outputs.version }}' `
+            -FileVersion '${{ needs.plan.outputs.file_version }}' `
+            -MSBuildArgs "/p:AcamDir=$env:DEPS"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PathReducer-${{ needs.plan.outputs.version }}
+          path: |
+            ${{ steps.installer.outputs.installer }}
+            bin/Package/PathReducer.pdb
+
+      - name: Publish release
+        if: needs.plan.outputs.kind == 'release'
+        shell: pwsh
+        run: |
+          $tag = '${{ needs.plan.outputs.tag }}'
+          $installer = '${{ steps.installer.outputs.installer }}'
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $installer --clobber
+          } else {
+            gh release create $tag $installer --verify-tag --generate-notes `
+              --title "Path Reducer ${{ needs.plan.outputs.version }}"
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish nightly
+        if: needs.plan.outputs.kind == 'nightly'
+        shell: pwsh
+        run: |
+          $sha = '${{ needs.plan.outputs.sha }}'
+          $notes = @"
+          Automatic build of ``main`` at $sha, $(Get-Date -AsUTC -Format 'yyyy-MM-dd HH:mm') UTC.
+
+          Not a release: use it for testing only.
+          "@
+          gh release delete nightly --cleanup-tag --yes 2>$null
+          gh release create nightly '${{ steps.installer.outputs.installer }}' --target $sha --prerelease `
+            --title "Nightly build ${{ needs.plan.outputs.version }}" --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
