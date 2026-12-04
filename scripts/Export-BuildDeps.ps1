@@ -6,7 +6,7 @@
     GitHub Actions runners have no ALPHACAM. The extension compiles against these assemblies
     from the ALPHACAM install folder (reference only: they are never shipped):
 
-      AcamAddIns.dll, AcamAddInsInterface.dll, Interop.AlphaCAMMill.dll
+      AcamAddIns.dll, AcamAddInsInterface.dll, Interop.AlphaCAMMill.dll, Interop.AlphaCAMNesting.dll
       VERSIONS.txt   which ALPHACAM they came from
 
     CI expands the zip and builds with /p:AcamDir=<that folder>. If the extension later
@@ -33,7 +33,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$assemblies = 'AcamAddIns.dll', 'AcamAddInsInterface.dll', 'Interop.AlphaCAMMill.dll'
+$assemblies = 'AcamAddIns.dll', 'AcamAddInsInterface.dll', 'Interop.AlphaCAMMill.dll', 'Interop.AlphaCAMNesting.dll'
 
 if (-not $AcamDir) {
     . "$PSScriptRoot\AlphacamVersion.ps1"

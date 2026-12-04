@@ -14,9 +14,14 @@ This project is an ALPHACAM **Automation Manager extension** written in C# (.NET
 
 ## What it does
 
-Simplifies toolpath geometry (path reduction) as a post-processing step in Automation Manager.
+Simplifies toolpath geometry (path reduction) as a post-processing step in Automation Manager. It is the migration of the legacy `AcamCaptiveAire` extension (Azure DevOps) onto this project's shim + COM structure.
 
-The starter adds one yes/no setting, **Enabled**, and when a job finishes (`ProcessingComplete`) it adds a line to the job's processing log. Replace that with the real feature.
+After a material is nested (`AfterNestingMaterial`) it reads three settings rows (matched by caption, as in the legacy `.arb`): **Tolerance** (default 0.005), **Generate Reports (pre-optimisation)** and **Optimisation Type** (`None` | `Common Line Cutting` | `Linear`; default `None`). It then optionally outputs the nested reports to `<report folder>\<job>\ReportsPreOptimisation`, and optimises the nested sheets' toolpaths:
+
+- **Linear**: explode and break toolpaths, delete those outside the sheet, delete cuts that lie on another cut, join straight cuts end to end, then order them (outside to inside, parallel cuts together, nearest next).
+- **Common Line Cutting**: run the separate ALPHACAM macro `CommonLineCut.Events.CommonLineCut` (not part of this repository), then break toolpaths at the sheet edge and delete everything outside the sheet.
+
+The extension is licensed by ALPHACAM named option 387 `captiveaire` (`Settings.LicenseAccessCode/LicenseName`); without it nothing runs and an error is reported.
 
 ## Commands
 
@@ -47,12 +52,16 @@ Automation Manager runs extensions as VBA macros. At start-up it loads every `.a
 - **Never edit the `.arb` in the VBA editor or rename it.** It was made by the `new-automation-manager-plugin` skill from its shim container, with only the project name changed. ALPHACAM runs the compiled code saved in it and rejects an `.arb` whose compiled code was removed. If `Events.bas` must change, re-save the container in the skill and regenerate (`New-ShimArb.ps1` in the skill's `shim\` folder), then copy the new `.arb` and `Events.bas` here.
 - **The extension** (`Extension.cs`): `IExtension` is an IDispatch interface with one method per event (the VBA event name without `AutomationManager`). `Extension` implements it with `[ProgId("PathReducer.Extension")]` and fixed GUIDs. Never change the ProgID or GUIDs (a repository check pins them).
 - **COM-visible signatures use only `object`, `string`, `int`, `bool`.** RegAsm loads the DLL from its install folder, where `AcamAddIns.dll` isn't, so an ALPHACAM type in a signature breaks registration. Cast inside: Automation Manager's objects arrive as the real `Alphacam.AddIns` types (`(AutomationManagerJob)job`), and `App` arrives as a COM object (`(AlphaCAMMill.App)App`).
-- `NestingComplete` returns `[return: MarshalAs(UnmanagedType.IDispatch)]` so that `null` reaches VBA as `Nothing`.
-- `Initialise` sets the name, description and `ExtensionVersion`, and adds the settings rows (`AutomationManagerExtensionDataRow` + `Add...Value(default, uniqueKey)`). Raise `Settings.ExtensionVersion` when you add, remove or change a row. Never change a row's unique key: saved settings would be lost. `SetProcessingData` gets the rows back with `UserValue` (text) for the job being processed; match rows by `Caption`.
+- `NestingComplete` (unused) returns `[return: MarshalAs(UnmanagedType.IDispatch)]` so that `null` reaches VBA as `Nothing`.
+- `Initialise` sets the name, description and `ExtensionVersion`, and adds the settings rows (Optimisation Type is a `CustomList` whose items are in `ConfigurationData1`, separated by `;`) (`AutomationManagerExtensionDataRow` + `Add...Value(default, uniqueKey)`). Raise `Settings.ExtensionVersion` when you add, remove or change a row. Never change a row's unique key: saved settings would be lost. `SetProcessingData` gets the rows back with `UserValue` (text) for the job being processed; match rows by `Caption`.
 - ALPHACAM's assemblies (`AcamAddIns`, `AcamAddInsInterface`, `Interop.AlphaCAMMill`) are referenced with `Private=false` and never shipped. They keep assembly version 1.0.0.0 across releases, so one DLL works in every ALPHACAM version; the CLR loads them from the running ALPHACAM's folder. Check this again after an ALPHACAM upgrade. A new ALPHACAM reference goes in the `.csproj` and in `Export-BuildDeps.ps1` (a repository check enforces it).
 - **Events not forwarded yet**: `BeforePartMachining`, `AfterPartMachining`, `Before/AfterReportsGeneration`, `AfterReadFileInformation` and the CDM events, because no sample shows their parameters. `BeforeOutputNc`/`AfterOutputNc` are forwarded but were not seen firing in the first test run (ALPHACAM 2026). Confirm an event in ALPHACAM before you rely on it.
 
-**Pure code kept out of `Extension.cs` so it can be tested:** `Settings.cs`, `JobLog.cs`. Put new logic that doesn't need ALPHACAM in such files. `Extension.cs` should only cast the objects and call them.
+**Layout.** `Extension.cs` only casts the objects and calls `Acam\OptimisationRunner`. Everything else is split so the logic can be tested:
+
+- Pure (no ALPHACAM or WPF types, unit-tested): `Settings.cs`, `ReportPaths.cs`, `Geometry\` (`Point2D`, `Segment2D`, `Rect2D`, `GeometryMath`) and `Optimisation\` (`OverlapDetector`, `JoinMatcher`, `CutOrderPlanner`). Put new logic that doesn't need ALPHACAM in such files.
+- ALPHACAM-facing (`Acam\`, not testable without ALPHACAM): `LinearCutOptimiser`, `CommonLineCutter`, `ReportExporter`, `OptimisationRunner`, plus `ComScope` (releases COM objects; replaces the legacy `COMPool`), `ViewUpdateSuspender`, `NestSheetReader` and `AcamGeometry` (reads ALPHACAM objects into the pure types). Wrap every COM object you get in a `ComScope`.
+- Problems go through `IProblemReporter` (the extension implements it with `AddError`). Never show a message box.
 
 ## Tests
 

@@ -64,7 +64,7 @@ namespace PathReducer.Tests
         }
 
         [Fact]
-        public void Events_the_starter_does_not_use_do_nothing()
+        public void Events_the_extension_does_not_use_do_nothing()
         {
             var extension = new Extension();
             extension.Attach(null);

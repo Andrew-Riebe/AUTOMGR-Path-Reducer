@@ -10,11 +10,12 @@
 //   - Never change the GUIDs or the ProgID: installed shims and registrations use them.
 //   - No message boxes: Automation Manager can run unattended. An exception thrown here is caught
 //     by the shim, reported with AddError and logged to %TEMP%\AutomationManagerShim.log.
-//   - Keep logic that doesn't need ALPHACAM in Settings.cs / JobLog.cs (or new files like them), where
+//   - Keep logic that doesn't need ALPHACAM in Settings.cs, Geometry\ and Optimisation\ (or new files like them), where
 //     tests\PathReducer.Tests can reach it.
-using System.IO;
+using System;
 using System.Runtime.InteropServices;
 using Alphacam.AddIns;
+using PathReducer.Acam;
 
 // Only the types marked [ComVisible(true)] below are exposed to COM.
 [assembly: ComVisible(false)]
@@ -58,57 +59,92 @@ namespace PathReducer
     [Guid("3721A225-7380-466D-828B-FD24A15039D9")]
     [ProgId("PathReducer.Extension")]
     [ClassInterface(ClassInterfaceType.None)]
-    public class Extension : IExtension
+    public class Extension : IExtension, IProblemReporter
     {
-        bool _enabled = Settings.EnabledDefault;
+        // The values of the settings rows for the job being processed (see SetProcessingData).
+        OptimisationOptions _options = new OptimisationOptions();
+        AutomationManagerExtension _extension;
 
         /// <summary>ALPHACAM's App. Cast it when you need it: var app = (AlphaCAMMill.App)App;</summary>
         internal object App { get; private set; }
 
         public void Attach(object app) => App = app;
 
+        /// <summary>Problems go to Automation Manager's error list; a message box would block an unattended run.</summary>
+        void IProblemReporter.Report(string message) => _extension?.AddError(message);
+
         public int Initialise(object extension)
         {
             var ext = (AutomationManagerExtension)extension;
+            _extension = ext;
             ext.ExtensionDisplayName = "Path Reducer";
             ext.ExtensionDescription = "Simplifies toolpath geometry (path reduction) as a post-processing step in Automation Manager.";
             // Raise Settings.ExtensionVersion when you add, remove or change a row.
             ext.ExtensionVersion = Settings.ExtensionVersion;
 
-            var enabled = new AutomationManagerExtensionDataRow
+            var tolerance = new AutomationManagerExtensionDataRow
             {
-                Caption = Settings.EnabledCaption,
-                Description = Settings.EnabledDescription,
+                Caption = Settings.ToleranceCaption,
+                Description = Settings.ToleranceDescription,
+                DataType = AutomationManagerExtensionDataRowType.PositiveDouble,
+            };
+            tolerance.AddDoubleValue(Settings.ToleranceDefault, Settings.ToleranceKey);
+            ext.Add(tolerance);
+
+            var reports = new AutomationManagerExtensionDataRow
+            {
+                Caption = Settings.GenerateReportsCaption,
+                Description = Settings.GenerateReportsDescription,
                 DataType = AutomationManagerExtensionDataRowType.Boolean,
             };
-            enabled.AddBooleanValue(Settings.EnabledDefault, Settings.EnabledKey);
-            ext.Add(enabled);
+            reports.AddBooleanValue(Settings.GenerateReportsDefault, Settings.GenerateReportsKey);
+            ext.Add(reports);
+
+            var mode = new AutomationManagerExtensionDataRow
+            {
+                Caption = Settings.ModeCaption,
+                Description = Settings.ModeDescription,
+                DataType = AutomationManagerExtensionDataRowType.CustomList,
+                ConfigurationData1 = Settings.ModeListItems,
+            };
+            mode.AddStringValue(Settings.ModeNoneText, Settings.ModeKey);
+            ext.Add(mode);
             return 0;
         }
 
         public void SetProcessingData(object extension, object automationManager)
         {
-            _enabled = Settings.EnabledDefault;
-            foreach (AutomationManagerExtensionDataRow row in (AutomationManagerExtension)extension)
+            var ext = (AutomationManagerExtension)extension;
+            _extension = ext;
+            _options = new OptimisationOptions();
+            foreach (AutomationManagerExtensionDataRow row in ext)
+                Settings.Apply(_options, row.Caption, row.UserValue);
+        }
+
+        /// <summary>
+        /// The nest is final once a material is nested, and the toolpaths are on the nested sheets:
+        /// output the reports, then optimise the cutting, as the settings ask.
+        /// </summary>
+        public void AfterNestingMaterial(object job, object configurationSetting, object material)
+        {
+            if (!(job is AutomationManagerJob amJob) || !(configurationSetting is AutomationManagerConfigurationSetting setting))
+                return;
+
+            try
             {
-                if (row.Caption == Settings.EnabledCaption)
-                    _enabled = Settings.ParseBoolean(row.UserValue, Settings.EnabledDefault);
+                new OptimisationRunner((AlphaCAMMill.App)App, this).Run(_options, setting, amJob);
+            }
+            catch (Exception ex)
+            {
+                // One failed material must not stop the job: report it and carry on.
+                _extension?.AddError("Path Reducer failed: " + ex.Message);
             }
         }
 
-        public void ProcessingComplete(object job, object configurationSetting, object customer)
-        {
-            if (!_enabled || !(job is AutomationManagerJob amJob) || !(configurationSetting is AutomationManagerConfigurationSetting setting))
-                return;
-            // Add a line to the job's processing log, if Automation Manager wrote one where JobLog expects it.
-            string log = JobLog.ProcessingLogPath(setting.DrawingFileOutputLocation, amJob.JobName);
-            if (log != null && File.Exists(log))
-                AutomationManagerUtils.UpdateLogFile(JobLog.CompletedMessage(amJob.JobName), log, "", AppendToFile: true);
-        }
-
-        // ---- Events the starter doesn't use ------------------------------------------------------
+        // ---- Events this extension doesn't use ------------------------------------------------------
 
         public void BeforeProcessingStart(object job, object configurationSetting, object customer) { }
+        public void ProcessingComplete(object job, object configurationSetting, object customer) { }
         public void BeforeJobFileMachining(object job, object configurationSetting, object setup, object jobFile) { }
         public void AfterJobFileMachining(object job, object configurationSetting, object setup, object jobFile) { }
         public void AfterPartAlignment(object jobFile, object setup) { }
@@ -118,7 +154,6 @@ namespace PathReducer
         public void BeforeCSVImport(object job, object importSetting, string csvFilename) { }
         public void AfterCSVImport(object job, object importSetting, string csvFilename) { }
         public void BeforeNestingMaterial(object job, object configurationSetting, object materialNestList, object materialSheetList) { }
-        public void AfterNestingMaterial(object job, object configurationSetting, object material) { }
         public object NestingComplete(object job, object configurationSetting, object nonNestedParts) => null;
         public void AfterPartsFailToNest(object rejectedPartsJob) { }
         public string BeforeOutputNc(string outputFilePath) => "";

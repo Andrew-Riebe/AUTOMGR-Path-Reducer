@@ -49,6 +49,11 @@
       <Private>false</Private>
       <EmbedInteropTypes>false</EmbedInteropTypes>
     </Reference>
+    <Reference Include="Interop.AlphaCAMNesting">
+      <HintPath>$(AcamDir)\Interop.AlphaCAMNesting.dll</HintPath>
+      <Private>false</Private>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
   </ItemGroup>
 
   <!-- The shim goes next to the DLL, so bin\<Config> holds both files to ship. -->
